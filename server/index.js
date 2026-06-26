@@ -4,6 +4,12 @@ dotenv.config();
 import express from "express";
 import cors from "cors";
 import cookieParser from "cookie-parser";
+import helmet from "helmet";
+import mongoSanitize from "express-mongo-sanitize";
+import rateLimit from "express-rate-limit";
+
+// Database import
+import { connectDB } from "./config/db.js";
 
 // Route imports
 import authRoutes from "./routes/auth.js";
@@ -12,6 +18,9 @@ import speakRoutes from "./routes/speak.js";
 
 // Middleware imports
 import { authenticateToken } from "./middleware/auth.js";
+
+// Connect to MongoDB
+connectDB();
 
 const app = express();
 
@@ -29,6 +38,30 @@ if (RENDER_URL) {
   console.log(`Keep-alive enabled → ${RENDER_URL}/health`);
 }
 
+// ── Security Middlewares ─────────────────────────────────────────────────────
+app.use(helmet()); // Secure HTTP headers
+app.use(mongoSanitize()); // Prevent NoSQL Injection
+
+// Rate Limiting
+const globalLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  max: 200, // Limit each IP to 200 requests per window
+  standardHeaders: true, // Return rate limit info in headers
+  legacyHeaders: false, // Disable legacy headers
+  message: { error: "Too many requests, please try again after 15 minutes" }
+});
+app.use(globalLimiter);
+
+// Strict rate limiting for authentication (brute-force prevention)
+const authLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  max: 30, // Limit each IP to 30 requests per window
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: "Too many auth attempts from this IP, please try again after 15 minutes" }
+});
+app.use("/api/auth", authLimiter);
+
 // CORS options configured with credentials sharing (cookies) with frontend
 app.use(cors({
   origin: process.env.CLIENT_URL || "http://localhost:5173",
@@ -39,9 +72,9 @@ app.use(express.json());
 app.use(cookieParser());
 
 // Mount routers
-app.use("/api/auth", authRoutes);
-app.use("/api/chat", authenticateToken, chatRoutes);
-app.use("/api/speak", authenticateToken, speakRoutes);
+app.use("/api/v2/auth", authRoutes);
+app.use("/api/v2/chat", authenticateToken, chatRoutes);
+app.use("/api/v2/speak", authenticateToken, speakRoutes);
 
 // Health check endpoint
 app.get("/health", (_, res) => res.json({ status: "ok", service: "VidyaVoice" }));

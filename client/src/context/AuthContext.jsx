@@ -1,9 +1,15 @@
 import { createContext, useContext, useState, useEffect } from "react";
 import { setAccessToken, registerAuthFailureHandler } from "../services/apiClient";
+import {
+  loginUser,
+  registerUser,
+  refreshSession,
+  logoutUser,
+  forgotPassword as forgotPasswordApi,
+  resetPassword as resetPasswordApi,
+} from "../services/authService";
 
 const AuthContext = createContext(null);
-
-const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:3001";
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
@@ -22,16 +28,9 @@ export function AuthProvider({ children }) {
   useEffect(() => {
     async function checkSession() {
       try {
-        const res = await fetch(`${API_BASE}/api/auth/refresh`, {
-          method: "POST",
-          credentials: "include",
-        });
-
-        if (res.ok) {
-          const data = await res.json();
-          setAccessToken(data.accessToken);
-          setUser(data.user);
-        }
+        const data = await refreshSession();
+        setAccessToken(data.accessToken);
+        setUser(data.user);
       } catch (err) {
         console.warn("Silent refresh failed or no active session:", err.message);
       } finally {
@@ -44,17 +43,7 @@ export function AuthProvider({ children }) {
   async function login(email, password) {
     setError(null);
     try {
-      const res = await fetch(`${API_BASE}/api/auth/login`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, password }),
-      });
-
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || "Login failed");
-      }
-
+      const data = await loginUser({ email, password });
       setAccessToken(data.accessToken);
       setUser(data.user);
       return data.user;
@@ -64,20 +53,10 @@ export function AuthProvider({ children }) {
     }
   }
 
-  async function register(name, email, password) {
+  async function register(name, email, password, confirmPassword) {
     setError(null);
     try {
-      const res = await fetch(`${API_BASE}/api/auth/register`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name, email, password }),
-      });
-
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || "Registration failed");
-      }
-
+      await registerUser({ name, email, password, confirmPassword });
       // Auto login after successful registration
       return await login(email, password);
     } catch (err) {
@@ -86,12 +65,31 @@ export function AuthProvider({ children }) {
     }
   }
 
+  async function forgotPassword(email) {
+    setError(null);
+    try {
+      const data = await forgotPasswordApi({ email });
+      return data;
+    } catch (err) {
+      setError(err.message);
+      throw err;
+    }
+  }
+
+  async function resetPasswordHandler(email, token, newPassword, confirmPassword) {
+    setError(null);
+    try {
+      const data = await resetPasswordApi({ email, token, newPassword, confirmPassword });
+      return data;
+    } catch (err) {
+      setError(err.message);
+      throw err;
+    }
+  }
+
   async function logout() {
     try {
-      await fetch(`${API_BASE}/api/auth/logout`, {
-        method: "POST",
-        credentials: "include",
-      });
+      await logoutUser();
     } catch (err) {
       console.warn("Logout request failed:", err);
     } finally {
@@ -107,6 +105,8 @@ export function AuthProvider({ children }) {
     isAuthenticated: !!user,
     login,
     register,
+    forgotPassword,
+    resetPassword: resetPasswordHandler,
     logout,
     setError
   };

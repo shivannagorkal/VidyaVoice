@@ -1,10 +1,16 @@
+import { Routes, Route, Navigate } from "react-router-dom";
 import { useAuth } from "./context/AuthContext";
-import LoginScreen from "./components/LoginScreen";
-import MainApp from "./components/MainApp";
+import LoginForm from "./screens/auth/LoginForm";
+import RegisterForm from "./screens/auth/RegisterForm";
+import ForgotPasswordForm from "./screens/auth/ForgotPasswordForm";
+import ResetPasswordForm from "./screens/auth/ResetPasswordForm";
+import MainApp from "./screens/MainApp";
+import ProtectedRoute from "./components/ProtectedRoute";
+import PublicRoute from "./components/PublicRoute";
 import "./App.css";
 
 export default function App() {
-  const { isAuthenticated, loading } = useAuth();
+  const { loading } = useAuth();
 
   if (loading) {
     return (
@@ -23,8 +29,53 @@ export default function App() {
   }
 
   return (
-    <>
-      {!isAuthenticated ? <LoginScreen /> : <MainApp />}
-    </>
+    <Routes>
+      {/* Protected Routes: Authenticated users only */}
+      <Route
+        path="/"
+        element={
+          <ProtectedRoute>
+            <MainApp />
+          </ProtectedRoute>
+        }
+      />
+
+      {/* Public Routes: Unauthenticated/guest users only */}
+      <Route
+        path="/login"
+        element={
+          <PublicRoute>
+            <LoginForm />
+          </PublicRoute>
+        }
+      />
+      <Route
+        path="/register"
+        element={
+          <PublicRoute>
+            <RegisterForm />
+          </PublicRoute>
+        }
+      />
+      <Route
+        path="/forgot-password"
+        element={
+          <PublicRoute>
+            <ForgotPasswordForm />
+          </PublicRoute>
+        }
+      />
+      <Route
+        path="/reset-password"
+        element={
+          <PublicRoute>
+            <ResetPasswordForm />
+          </PublicRoute>
+        }
+      />
+
+      {/* Catch-all Route: Redirect to / (will be handled by ProtectedRoute/PublicRoute) */}
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
   );
 }

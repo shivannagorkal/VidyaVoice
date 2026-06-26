@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from "react";
-import UserAvatar from "./UserAvatar";
-import { sendChatMessage, generateTtsAudio } from "../services/api";
+import UserAvatar from "../components/UserAvatar";
+import { sendChatMessage, generateTtsAudio } from "../services/chatService";
 import { speakWithBrowser } from "../utils/tts";
 import { useAuth } from "../context/AuthContext";
 

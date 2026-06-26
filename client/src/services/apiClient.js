@@ -43,7 +43,7 @@ export async function apiClient(endpoint, options = {}) {
     if ((response.status === 401 || response.status === 403) && !options._retry) {
       options._retry = true;
       
-      const refreshUrl = `${API_BASE}/api/auth/refresh`;
+      const refreshUrl = `${API_BASE}/api/v2/auth/refresh`;
       try {
         const refreshResponse = await fetch(refreshUrl, {
           method: "POST",
